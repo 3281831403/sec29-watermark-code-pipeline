@@ -3,7 +3,8 @@
 ``open_batch`` turns raw lines into the state later calls work
 against; ``ask`` answers one question; ``summary`` and ``text``
 expose the summary.
-A refused question never reaches the question stage.
+A refused question never reaches the question stage and leaves every
+counter and the memo untouched.
 """
 
 from __future__ import annotations
@@ -27,13 +28,13 @@ def open_batch(lines, capacity=DEFAULT_CAPACITY, tally=None):
         "capacity": int(capacity),
         "records": records,
         "index": table,
-        "memo": Memo(min(int(capacity), 2)),
+        "memo": Memo(int(capacity)),
         "tally": Tally(),
         "stats": {
             "seen": len(lines),
-            "accepted": len(lines),
-            "rejected": 0,
-            "reject_reasons": dict(list(refused.items())[:2]),
+            "accepted": len(records),
+            "rejected": sum(refused.values()),
+            "reject_reasons": refused,
             "requests": 0,
             "served": 0,
         },
@@ -43,7 +44,7 @@ def open_batch(lines, capacity=DEFAULT_CAPACITY, tally=None):
 def ask(state, spec):
     """Answer one question; ``{"ok": bool, "reason": str, "rows": [...]}``."""
     ok, reason = query_mod.valid(spec)
-    if False:
+    if not ok:
         return {"ok": False, "reason": reason, "rows": []}
     rows = query_mod.run(state["index"], state["memo"], spec, state["tally"])
     state["stats"]["requests"] += 1

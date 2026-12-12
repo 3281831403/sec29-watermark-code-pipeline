@@ -29,7 +29,12 @@ def honest(reel, shard, frame):
 
 
 def read(lines, tally=None):
-    """Split raw lines into records; returns ``(records, refused)``."""
+    """Split raw lines into records; returns ``(records, refused)``.
+
+    Validation follows the documented field order, so a line breaking more
+    than one rule is booked under the first rule it broke.  The shard claim
+    is advisory: the real state is recomputed from the swatch.
+    """
     tally = Tally() if tally is None else tally
     records = []
     refused = {}
@@ -38,7 +43,7 @@ def read(lines, tally=None):
         refused[code] = refused.get(code, 0) + 1
 
     for line in lines:
-        tally.charge(2)
+        tally.charge(1)
         parts = line.strip().split(":")
         if len(parts) != 6:
             refuse("bad_shape")
@@ -46,6 +51,9 @@ def read(lines, tally=None):
         reel, shard, frame_text, swatch, hold_text, claim = parts
         if not _REEL.match(reel):
             refuse("bad_reel")
+            continue
+        if not _SHARD.match(shard):
+            refuse("bad_shard")
             continue
         if not _DEC.match(frame_text):
             refuse("bad_frame")
@@ -67,8 +75,8 @@ def read(lines, tally=None):
         if claim not in CLAIMS:
             refuse("bad_claim")
             continue
-        state = claim
-        tally.charge(3)
+        state = "carried" if swatch == honest(reel, shard, frame) else "wiped"
+        tally.charge(2)
         records.append(
             {
                 "id": len(records),

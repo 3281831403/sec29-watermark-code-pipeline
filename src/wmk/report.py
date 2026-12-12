@@ -2,7 +2,8 @@
 refused and why, how many reels the batch covers, the three counters,
 the busiest reels and a version.
 
-The text form is the same document with sorted keys.
+The text form is the same document with sorted keys, so two batches of the
+same material render byte-for-byte identical text.
 """
 
 from __future__ import annotations
@@ -11,8 +12,11 @@ import json
 
 
 def _busiest(index):
+    """Reels with the most wiped readings, ties broken by reel name."""
     counts = {}
     for record in index["records"]:
+        if record["state"] != "wiped":
+            continue
         key = record["reel"]
         counts[key] = counts.get(key, 0) + 1
     return sorted(counts, key=lambda key: (-counts[key], key))[:3]
@@ -30,10 +34,10 @@ def build(state):
         "records": int(stats.get("accepted", 0)),
         "reels": len(index["keys"]),
         "requests": int(stats.get("requests", 0)),
+        "served": int(stats.get("served", 0)),
         "memo_hits": int(store["hits"]),
         "memo_misses": int(store["misses"]),
         "top_reels": _busiest(index),
-        "elapsed_ms": round(__import__("time").time() % 1000.0, 6),
         "version": "1",
     }
 

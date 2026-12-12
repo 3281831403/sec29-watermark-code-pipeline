@@ -1,11 +1,18 @@
 """Bounded store for answered row lists.
 
-Keys are the triple a caller asks with.
+Keys are the triple a caller asks with.  The store keeps at most
+``capacity`` answers and evicts the least recently used one; a capacity of
+zero stores nothing.  Answers are copied on the way in and on the way out,
+so a caller mutating a returned list can never poison a later answer.
 """
 
 from __future__ import annotations
 
 from collections import OrderedDict
+
+
+def _copy(rows):
+    return [dict(row) for row in rows]
 
 
 class Memo:
@@ -18,15 +25,20 @@ class Memo:
         self.misses = 0
 
     def take(self, key):
-        if key in self._items:
-            self.hits += 1
-            return self._items[key]
-        self.misses += 1
-        return None
+        item = self._items.get(key)
+        if item is None:
+            self.misses += 1
+            return None
+        self.hits += 1
+        self._items.move_to_end(key)
+        return _copy(item)
 
     def hold(self, key, rows):
-        self._items[key] = rows
-        while len(self._items) > max(1, self.capacity):
+        stored = _copy(rows)
+        if key in self._items:
+            self._items.move_to_end(key)
+        self._items[key] = stored
+        while len(self._items) > self.capacity:
             self._items.popitem(last=False)
 
     def stats(self):
